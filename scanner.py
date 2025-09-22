@@ -4,10 +4,10 @@ import logging
 import threading
 from colorama import Fore, Style
 
-#  configure logging
-logging.basicConfig(level=logging.INFO, format="%(messages)s")
+# configure logging
+logging.basicConfig(level=logging.INFO, format="%(message)s")
 
-# suppress verbosity
+# suppress scapy verbosity
 scapy.conf.verb = 0
 
 # known vulnerable services
@@ -124,7 +124,7 @@ def scan_host(ip):
 
 
 def main():
-    target_ip = ""
+    target_ip = "192.168.219.2"
     logging.info(Fore.MAGENTA + f"Scanning network: {target_ip}" + Style.RESET_ALL)
 
     scan_results = scan(target_ip)
