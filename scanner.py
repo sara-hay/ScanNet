@@ -18,38 +18,39 @@ vulnerable_services = {
     "vsFTPd": "vsFTPd might be outdated. Check for backdoor vulnerabilities."
 }
 
-'''Arp scanning on the given ip range'''
-
+'''arp scanning on the given ip range'''
 
 def scan(ip):
-    arp_request = scapy.ARP(pdst=ip)
-    broadcast = scapy.Ether(dst="ff:ff:ff:ff:ff:ff")
-    arp_request_broadcast = broadcast / arp_request
+    arp_request = scapy.ARP(pdst=ip) # creates arp packet
+    broadcast = scapy.Ether(dst="ff:ff:ff:ff:ff:ff") # create ethernet frame
+    arp_request_broadcast = broadcast / arp_request # combines both into single packet
     answered_list = scapy.srp(arp_request_broadcast, timeout=1, verbose=False)[0]
+    # send & receive packet at lyr 2 (ethernet lyr) + [0] gives only answrd
 
     results = []
     for element in answered_list:
         results.append({"ip": element[1].psrc, "mac": element[1].hwsrc})
     return results
-
+    # loops for ip and mac addr from received packet
 
 '''list of ports on given ip address'''
-
 
 def port_scan(ip, ports):
     open_ports = []
     for port in ports:
-        syn_packet = scapy.IP(dst=ip) / scapy.TCP(dport=port, flags="S")
+        syn_packet = scapy.IP(dst=ip) / scapy.TCP(dport=port, flags="S") # comb. IP TCP packet
         response = scapy.sr1(syn_packet, timeout=1, verbose=False)
-
+        # sends packet & waits for single response
         if response and response.haslayer(scapy.TCP):
-            if response[scapy.TCP].flags == 0x12:  # SYN-ACK (Open)
+            if response[scapy.TCP].flags == 0x12:  # syn-ack (open) = 18
                 open_ports.append(port)
-                scapy.send(scapy.IP(dst=ip) / scapy.TCP(dport=port, flags="R"), verbose=False)  # Reset connection
+                scapy.send(scapy.IP(dst=ip) / scapy.TCP(dport=port, flags="R"), verbose=False)
+                # reset connection instead of syn-ack
     return open_ports
 
 
-'''grabs banner of service running on port'''
+'''grab banner of service running on port'''
+
 def banner_grab(ip, port):
     try:
         s = socket.socket()
@@ -62,18 +63,17 @@ def banner_grab(ip, port):
     finally:
         if 's' in locals():
             s.close()
+    # close socket & free rsrc
 
+'''check banners against a database of vulnerable services'''
 
-'''Check banners against a database of vulnerable services'''
-
-
-def check_vulnerabilities(banners):
-    vulnerabilities = {}
+def check_vulns(banners):
+    vulns = {}
     for port, banner in banners.items():
         for service, vuln in vulnerable_services.items():
             if service in banner:
-                vulnerabilities[port] = vuln
-    return vulnerabilities
+                vulns[port] = vuln
+    return vulns
 
 
 def display_results(results):
@@ -96,7 +96,7 @@ def display_banner_results(ip, banners):
         logging.info(Fore.YELLOW + f"Port {port} on {ip} - Banner: {banner}" + Style.RESET_ALL)
 
 
-def display_vulnerabilities(vulnerabilities, ip):
+def display_vulns(vulnerabilities, ip):
     if vulnerabilities:
         print(Fore.RED + f"\nVulnerabilities found on {ip}:" + Style.RESET_ALL)
         for port, vuln in vulnerabilities.items():
@@ -119,22 +119,22 @@ def scan_host(ip):
             banners[port] = banner
     display_banner_results(ip, banners)
 
-    vulnerabilities = check_vulnerabilities(banners)
-    display_vulnerabilities(vulnerabilities, ip)
+    vulnerabilities = check_vulns(banners)
+    display_vulns(vulnerabilities, ip)
 
 
 def main():
-    target_ip = "192.168.219.2"
+    target_ip = "x.x.x.x" # replace for ea. target
     logging.info(Fore.MAGENTA + f"Scanning network: {target_ip}" + Style.RESET_ALL)
 
     scan_results = scan(target_ip)
     display_results(scan_results)
 
-    # Multi-threaded port scanning for efficiency
+    # multi-threaded port scanning for efficiency
     threads = []
     for result in scan_results:
         ip = result["ip"]
-        thread = threading.Thread(target=scan_host, args=(ip,))
+        thread = threading.Thread(target=scan_host, args=(ip,)) #pass ip to host
         threads.append(thread)
         thread.start()
 
